@@ -1,0 +1,57 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Installation — Next PMS Docs</title>
+  <link rel="stylesheet" href="../css/style.css?v=3">
+  <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+</head>
+<body>
+  <div class="layout">
+    <nav class="sidebar" id="sidebar">
+      <div class="sidebar-brand"><div class="logo">P</div><h2>Next PMS Docs</h2></div>
+      <div class="sidebar-search"><input type="text" id="nav-search" placeholder="Search pages..."></div>
+      <div class="sidebar-section"><div class="sidebar-section-label">Documentation</div></div>
+      <ul class="nav-list" id="nav-list">
+<li><a href="/" class="nav-link">Home</a></li>
+<li><a href="guide.html" class="nav-link">User & Admin Guide</a></li>
+<li><a href="installation.html" class="nav-link active">Installation</a></li>
+<li><a href="developer.html" class="nav-link">Developer Reference</a></li>
+      </ul>
+      <div class="sidebar-footer">
+        <button class="theme-toggle" id="theme-toggle">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="5"/></svg>
+          <span>Toggle Theme</span>
+        </button>
+      </div>
+    </nav>
+    <main class="content" id="content">
+      <h1>Installation</h1>
+      <p>Next PMS is a Frappe v15 app. It has no hard ERPNext dependency.</p>
+      <h2>Prerequisites</h2>
+      <ul><li>A working <a href="https://frappeframework.com/docs">Frappe Bench</a> (v15)</li><li>Python 3.10+, Node 18+ (for the frontend build), MariaDB</li></ul>
+      <h2>Install the app</h2>
+      <pre><code>bench get-app https://github.com/sayanthns/next_pms.git
+bench --site your-site.local install-app next_pms
+
+# build the Vue SPA
+cd apps/next_pms/frontend
+yarn install &amp;&amp; yarn build      # outputs to next_pms/public/frontend
+
+cd ../../..
+bench --site your-site.local migrate
+bench build --app next_pms</code></pre>
+      <h2>Access points</h2>
+      <table><thead><tr><th>URL</th><th>What</th></tr></thead><tbody>
+      <tr><td><code>/next-pms</code></td><td>Vue 3 SPA (main app)</td></tr>
+      <tr><td><code>/pms-guide</code></td><td>Hosted user &amp; admin guide</td></tr>
+      <tr><td><code>/pms-portal?token=…</code></td><td>Client portal (no login)</td></tr>
+      </tbody></table>
+      <p>Next: <a href="guide.html">read the guide</a> or the <a href="developer.html">developer reference</a>.</p>
+
+    </main>
+  </div>
+  <script src="../js/nav.js"></script>
+</body>
+</html>

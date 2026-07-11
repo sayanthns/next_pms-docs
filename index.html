@@ -1,0 +1,52 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Next PMS — Next PMS Docs</title>
+  <link rel="stylesheet" href="css/style.css?v=3">
+  <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+</head>
+<body>
+  <div class="layout">
+    <nav class="sidebar" id="sidebar">
+      <div class="sidebar-brand"><div class="logo">P</div><h2>Next PMS Docs</h2></div>
+      <div class="sidebar-search"><input type="text" id="nav-search" placeholder="Search pages..."></div>
+      <div class="sidebar-section"><div class="sidebar-section-label">Documentation</div></div>
+      <ul class="nav-list" id="nav-list">
+<li><a href="/" class="nav-link active">Home</a></li>
+<li><a href="pages/guide.html" class="nav-link">User & Admin Guide</a></li>
+<li><a href="pages/installation.html" class="nav-link">Installation</a></li>
+<li><a href="pages/developer.html" class="nav-link">Developer Reference</a></li>
+      </ul>
+      <div class="sidebar-footer">
+        <button class="theme-toggle" id="theme-toggle">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="5"/></svg>
+          <span>Toggle Theme</span>
+        </button>
+      </div>
+    </nav>
+    <main class="content" id="content">
+      <section class="hero">
+        <h1>Next PMS</h1>
+        <p>An open-source IT project management system on the Frappe Framework — sprint tracking, a built-in timer, attendance, weekly capacity planning, a meeting calendar, a client portal, automated reporting, and a leave-adjusted team Performance Score with frozen monthly snapshots.</p>
+        <div class="hero-actions">
+          <a href="pages/guide.html" class="btn btn-primary">Read the Guide</a>
+          <a href="pages/installation.html" class="btn btn-secondary">Install</a>
+        </div>
+      </section>
+      <section>
+        <h2>Documentation map</h2>
+        <ul>
+          <li><strong><a href="pages/guide.html">User &amp; Admin Guide</a></strong> — illustrated walkthrough (screenshots + GIFs): getting started, projects &amp; tasks, the timer, weekly plan, calendar, reports, the Performance Score &amp; management adjustments, automated emails, and the Admin Guide (onboarding users, configuring emails).</li>
+          <li><strong><a href="pages/installation.html">Installation</a></strong> — get the app onto a Frappe v15 bench.</li>
+          <li><strong><a href="pages/developer.html">Developer Reference</a></strong> — architecture, DocTypes, API, the metrics engine, scheduler jobs, deploy runbook.</li>
+        </ul>
+        <p style="margin-top:20px">Source: <a href="https://github.com/sayanthns/next_pms">github.com/sayanthns/next_pms</a> · MIT licensed.</p>
+      </section>
+
+    </main>
+  </div>
+  <script src="js/nav.js"></script>
+</body>
+</html>

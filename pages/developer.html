@@ -1,0 +1,486 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Developer Reference — Next PMS Docs</title>
+  <link rel="stylesheet" href="../css/style.css?v=3">
+  <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+</head>
+<body>
+  <div class="layout">
+    <nav class="sidebar" id="sidebar">
+      <div class="sidebar-brand"><div class="logo">P</div><h2>Next PMS Docs</h2></div>
+      <div class="sidebar-search"><input type="text" id="nav-search" placeholder="Search pages..."></div>
+      <div class="sidebar-section"><div class="sidebar-section-label">Documentation</div></div>
+      <ul class="nav-list" id="nav-list">
+<li><a href="/" class="nav-link">Home</a></li>
+<li><a href="guide.html" class="nav-link">User & Admin Guide</a></li>
+<li><a href="installation.html" class="nav-link">Installation</a></li>
+<li><a href="developer.html" class="nav-link active">Developer Reference</a></li>
+      </ul>
+      <div class="sidebar-footer">
+        <button class="theme-toggle" id="theme-toggle">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="5"/></svg>
+          <span>Toggle Theme</span>
+        </button>
+      </div>
+    </nav>
+    <main class="content" id="content">
+      <article class="prose">
+<h1 id="next-pms-developer-documentation">Next PMS — Developer Documentation</h1>
+<p>Technical reference for developers working on <code>next_pms</code>. For end-user docs see the hosted guide at <code>/pms-guide</code> (source: <a href="../next_pms/www/pms-guide.html"><code>next_pms/www/pms-guide.html</code></a>).</p>
+<hr />
+<h2 id="architecture">Architecture</h2>
+<pre><code>next_pms/                       Frappe app (Python, v15)
+├── next_pms/
+│   ├── api/                    Whitelisted HTTP endpoints (SPA backend)
+│   ├── next_pms/doctype/       DocTypes + controllers
+│   ├── www/                    Public web pages (user-guide, pms-portal)
+│   ├── public/frontend/        BUILT Vue SPA (committed — see Deploy)
+│   ├── tasks.py                Scheduler jobs (emails, reminders, alerts)
+│   └── hooks.py                Scheduler events, fixtures, assets
+├── frontend/                   Vue 3 + Vite + Pinia SPA source
+│   └── src/{views,components,store,utils}
+├── android-capacitor/          Capacitor Android wrapper
+└── docs/                       This documentation
+</code></pre>
+<ul>
+<li><strong>SPA</strong> served at <code>/next-pms</code> from <code>next_pms/public/frontend</code> (vite build output).</li>
+<li><strong>Client portal</strong> at <code>/pms-portal?token=…</code> — server-rendered, token-auth, no login.</li>
+<li><strong>Desk</strong> is secondary; primary UX is the SPA.</li>
+</ul>
+<h2 id="doctypes">DocTypes</h2>
+<table>
+<thead>
+<tr>
+<th>DocType</th>
+<th>Purpose</th>
+<th>Notes</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>PMS Project</td>
+<td>Project + budget + team + portal settings</td>
+<td><code>budget_utilization</code> auto-computed; 80% alert</td>
+</tr>
+<tr>
+<td>PMS Project Member</td>
+<td>Child: member + hourly rate</td>
+<td>Rate feeds task cost</td>
+</tr>
+<tr>
+<td>PMS Sprint</td>
+<td>Sprint with date range</td>
+<td>Planning → Active → Completed</td>
+</tr>
+<tr>
+<td>PMS Task</td>
+<td>Task</td>
+<td><code>estimated_hours</code> PM-set; <code>actual_hours</code> timer-derived; statuses Backlog/To Do/In Progress/In Review/Done</td>
+</tr>
+<tr>
+<td>PMS Time Log</td>
+<td>Timer entry</td>
+<td><strong>The only "actual hours" source</strong> in the entire app</td>
+</tr>
+<tr>
+<td>PMS Checkin</td>
+<td>Attendance</td>
+<td>Informational; never a work-hours baseline</td>
+</tr>
+<tr>
+<td>PMS Comment</td>
+<td>Task comments</td>
+<td>⚠️ fields are <code>comment</code> and <code>user</code> — NOT <code>content</code>/<code>author</code></td>
+</tr>
+<tr>
+<td>PMS Meeting</td>
+<td>Calendar meetings</td>
+<td>Attendees child table; MoM mandatory</td>
+</tr>
+<tr>
+<td>Weekly Plan (+ children)</td>
+<td>Weekly allocations matrix</td>
+<td><code>published=1</code> plans feed Plan Adherence</td>
+</tr>
+<tr>
+<td>PMS AI Settings</td>
+<td>Single: report/email config</td>
+<td><code>working_hours_per_day</code>, recipients, toggles</td>
+</tr>
+<tr>
+<td>PMS Client Portal Access</td>
+<td>Portal tokens</td>
+<td></td>
+</tr>
+<tr>
+<td><strong>PMS Performance Score</strong></td>
+<td>Frozen monthly score snapshot</td>
+<td>Submittable, <code>PERF-{YYYY-MM}-{user}</code> (structural one-per-member-month). Frozen fields read-only + no allow_on_submit; override fields (<code>adjustment</code>, <code>adjustment_reason</code>, <code>adjusted_by</code>, <code>adjusted_on</code>, <code>final_score</code>, <code>final_band</code>) carry <code>allow_on_submit=1</code>. No role has delete/cancel/amend. <code>track_changes=1</code> → Version audit.</td>
+</tr>
+<tr>
+<td><strong>PMS Performance Dimension</strong></td>
+<td>Child of Performance Score</td>
+<td>Keeps per-dimension <code>dim_key/weight/included/score/raw_basis</code> so the human-readable basis survives the freeze.</td>
+</tr>
+</tbody>
+</table>
+<h2 id="api-layer-next_pmsapi">API layer (<code>next_pms/api/</code>)</h2>
+<p>All SPA calls go through whitelisted methods here. Key modules:</p>
+<table>
+<thead>
+<tr>
+<th>Module</th>
+<th>Responsibility</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>_hours.py</code></td>
+<td><strong>Single source of truth</strong> for target/utilization math (see Metrics Engine)</td>
+</tr>
+<tr>
+<td><code>productivity.py</code></td>
+<td>Employee Productivity tab (<code>get_employee_productivity</code>)</td>
+</tr>
+<tr>
+<td><code>performance.py</code></td>
+<td>Composite Performance Score: <code>get_performance_score</code> (individual, custom <code>from_date</code>/<code>to_date</code> or rolling <code>period_days</code>), <code>get_team_performance</code> (ranked leaderboard), <code>compute_team_performance</code> (internal, used by monthly cron), <code>get_score_history</code> (submitted snapshots for a user, newest first), <code>apply_adjustment(name, adjustment, reason)</code> (±10 post-submit override — fresh <code>get_doc</code> + single <code>save()</code>, never <code>db_set</code>+<code>save</code>). All management-only.</td>
+</tr>
+<tr>
+<td><code>crud.py</code></td>
+<td>Task report, task/project CRUD</td>
+</tr>
+<tr>
+<td><code>weekly_plan.py</code></td>
+<td>Weekly Plan matrix builder</td>
+</tr>
+<tr>
+<td><code>calendar.py</code></td>
+<td>Meetings</td>
+</tr>
+<tr>
+<td><code>ai_report.py</code></td>
+<td>Daily AI report generation</td>
+</tr>
+<tr>
+<td><code>permissions.py</code></td>
+<td><code>is_admin_user()</code>, <code>is_manager_user()</code>, <code>get_user_projects()</code></td>
+</tr>
+<tr>
+<td><code>portal.py</code></td>
+<td>Client portal (token auth)</td>
+</tr>
+<tr>
+<td><code>timer.py</code>, <code>checkin.py</code>, <code>notifications.py</code>, <code>settings.py</code>, <code>users.py</code></td>
+<td>Self-explanatory</td>
+</tr>
+</tbody>
+</table>
+<h3 id="hard-rules-production-incidents-happened-respect-these">Hard rules (production incidents happened — respect these)</h3>
+<ol>
+<li><strong>PMS Comment fields are <code>comment</code> and <code>user</code></strong> — not <code>content</code>/<code>author</code>.</li>
+<li><strong>All portal <code>frappe.get_all()</code> need <code>ignore_permissions=True</code></strong> — PMS Customer users lack doctype read perms.</li>
+<li><strong>Never <code>frappe.get_doc()</code> in portal APIs</strong> — use <code>frappe.db.get_value()</code> / <code>frappe.get_all(..., ignore_permissions=True)</code>.</li>
+<li>Whitelisted methods that expose cross-user data must gate on <code>is_admin_user() or is_manager_user()</code> and <code>frappe.throw</code> otherwise.</li>
+<li>Coerce inputs with <code>cint</code>/<code>flt</code>/<code>cstr</code>/<code>getdate</code> from <code>frappe.utils</code>, never bare <code>int()</code>/<code>float()</code>.</li>
+<li>No f-string SQL, ever. <code>frappe.qb</code> or parameterised <code>frappe.db.sql</code>.</li>
+</ol>
+<h2 id="metrics-engine">Metrics engine</h2>
+<h3 id="_hourspy-the-shared-basis"><code>_hours.py</code> — the shared basis</h3>
+<p>Every report derives "how many hours should this person have worked" from here so numbers stay consistent:</p>
+<pre><code>target_hours = effective_working_days × working_hours_per_day (default 8)
+
+effective_working_days = all days in range
+                       − Sundays
+                       − holidays (employee's Holiday List, weekly_off=0)
+                       − full-day approved leave (docstatus != 2!)
+                       − 0.5 × half-day approved leave
+</code></pre>
+<ul>
+<li><code>PMS Time Log.duration_hours</code> is the only "actual hours" source. Check-in/out is informational.</li>
+<li>Frappe quirk handled here: cancelled Leave Applications keep <code>status='Approved'</code> with <code>docstatus=2</code> — must exclude docstatus 2 explicitly.</li>
+</ul>
+<h3 id="the-two-headline-metrics-do-not-conflate">The two headline metrics — do not conflate</h3>
+<table>
+<thead>
+<tr>
+<th></th>
+<th>Utilization</th>
+<th>Efficiency</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Formula</td>
+<td>logged ÷ target × 100</td>
+<td>estimated ÷ actual × 100</td>
+</tr>
+<tr>
+<td>Question</td>
+<td>enough hours vs the bar?</td>
+<td>estimates accurate? (&gt;100% = faster)</td>
+</tr>
+</tbody>
+</table>
+<p>Windows also differ by surface: <strong>weekly email = fixed Mon–Fri week</strong> (Saturday cron, Saturday excluded from target); <strong>Task Report periods = rolling N days ending today</strong>. Same engine, different slice — both metrics are now labelled with their formula wherever shown.</p>
+<h3 id="performance-score-performancepy">Performance Score (<code>performance.py</code>)</h3>
+<p>Management-only composite, 8 dimensions, weights fixed in <code>WEIGHTS</code> (sum 100):</p>
+<table>
+<thead>
+<tr>
+<th>Dimension</th>
+<th>Weight</th>
+<th>Formula (each scored 0–100)</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>delivery</td>
+<td>25</td>
+<td>Σ est. hours of completed tasks ÷ target, cap 100</td>
+</tr>
+<tr>
+<td>timeliness</td>
+<td>15</td>
+<td>on-time ÷ due-dated completions</td>
+</tr>
+<tr>
+<td>utilization</td>
+<td>15</td>
+<td>logged ÷ target, cap 100</td>
+</tr>
+<tr>
+<td>plan_adherence</td>
+<td>15</td>
+<td>hours on published-Weekly-Plan projects ÷ planned, cap 100</td>
+</tr>
+<tr>
+<td>efficiency</td>
+<td>10</td>
+<td>est ÷ actual, capped <code>EFFICIENCY_CAP=120</code>, normalised /120</td>
+</tr>
+<tr>
+<td>quality</td>
+<td>10</td>
+<td>1 − reopened ÷ completed (reopen = Version history shows status Done→other)</td>
+</tr>
+<tr>
+<td>consistency</td>
+<td>5</td>
+<td>days with ≥50% daily target logged ÷ working days</td>
+</tr>
+<tr>
+<td>attendance</td>
+<td>5</td>
+<td>checked-in ÷ working days</td>
+</tr>
+</tbody>
+</table>
+<ul>
+<li>Composite = Σ(weight × score) ÷ Σ included weights. <strong>Dimensions with no data are excluded and weights renormalised</strong> — missing data never scores zero.</li>
+<li>"Completed in window" proxy = <code>status='Done' AND modified BETWEEN window</code> (PMS Task has no completion_date — roadmap item).</li>
+<li>Bands: A ≥ 85, B ≥ 70, C ≥ 50, else D.</li>
+<li>Methodology is user-documented inside the Performance tab (<code>PerformanceTab.vue</code>) — <strong>keep code, tab docs and this file in sync when changing formulas.</strong></li>
+</ul>
+<h2 id="scheduler-jobs-taskspy-hookspy">Scheduler jobs (<code>tasks.py</code> + <code>hooks.py</code>)</h2>
+<table>
+<thead>
+<tr>
+<th>Job</th>
+<th>Cron</th>
+<th>What</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>send_weekly_summary</code></td>
+<td>Sat 07:00</td>
+<td>Per-member email + management team table (Utilization + Efficiency)</td>
+</tr>
+<tr>
+<td><code>send_monthly_performance_report</code></td>
+<td>1st of month 08:00</td>
+<td>Three phases: (1) compute team once; (2) <code>_upsert_month_snapshots</code> — create+SUBMIT one <code>PMS Performance Score</code> per ranked member (deterministic names → idempotent: submitted = skip, crashed draft = replace, unranked members get none), then <code>frappe.db.commit()</code>; (3) emails built FROM the frozen snapshots. Pure re-run creates nothing and sends nothing. Caveat: a partial re-run that ranks a NEW member (e.g. backfilled logs) re-emails the whole month. Toggle: <code>monthly_performance_enabled</code> (getattr default ON).</td>
+</tr>
+<tr>
+<td><code>generate_daily_report</code> (<code>ai_report.py</code>)</td>
+<td>daily 03:00</td>
+<td>AI daily report to management</td>
+</tr>
+<tr>
+<td><code>send_checkin_reminders</code></td>
+<td>per config</td>
+<td>Missing check-in/out nudges</td>
+</tr>
+<tr>
+<td>Budget alerts</td>
+<td>on update</td>
+<td>≥80% budget utilisation</td>
+</tr>
+</tbody>
+</table>
+<p>⚠️ After deploying scheduler-code changes, <strong>restart workers</strong> — stale workers silently run old code (2026-06-18 incident: 4-day silent outage).</p>
+<p>⚠️ A <strong>new cron entry in hooks.py</strong> needs a Scheduled Job Type sync to start firing. Full <code>bench migrate</code> does it, but when migrate is risky, sync just the jobs:</p>
+<pre><code class="language-python"># bench --site &lt;site&gt; console
+from frappe.core.doctype.scheduled_job_type.scheduled_job_type import sync_jobs
+sync_jobs(); frappe.db.commit()
+</code></pre>
+<h2 id="frontend-vue-3-vite-pinia">Frontend (Vue 3 + Vite + Pinia)</h2>
+<ul>
+<li>Views in <code>frontend/src/views</code>, shared components in <code>frontend/src/components</code>.</li>
+<li>API calls: <code>import { call } from '@/utils/frappe'</code> → <code>call('next_pms.api.module.method', {args})</code>.</li>
+<li>Role gates: <code>useSettingsStore()</code> → <code>isAdmin</code>, <code>isManager</code>, <code>canViewFinance</code>. Gate <strong>both</strong> the UI (<code>v-if</code>) and the backend (throw) — UI hiding alone is not security.</li>
+<li>Dev: <code>npx vite --port 8081</code> (proxies <code>/api</code> to <code>localhost:8000</code>). Local site: <code>mysite.local</code> — <code>bench serve</code> serves <code>sites/currentsite.txt</code>; if the SPA says "App next_pms is not installed", you're on the wrong current site (<code>bench use mysite.local</code>).</li>
+</ul>
+<h2 id="build-deploy">Build &amp; Deploy</h2>
+<p><strong>Built SPA assets are committed to the repo</strong> (<code>next_pms/public/frontend</code>). Production deploy is therefore pull-only:</p>
+<pre><code class="language-bash"># 1. Local: build + commit
+cd frontend &amp;&amp; yarn build          # outputs to next_pms/public/frontend
+git add -A &amp;&amp; git commit &amp;&amp; git push
+
+# 2. Server (as bench user)
+cd frappe-bench/apps/next_pms &amp;&amp; git pull origin main
+
+# 3. Restart (root — `bench restart` fails as bench user on office)
+supervisorctl restart all
+
+# 4. Only if a www/ page changed:
+bench --site &lt;site&gt; clear-website-cache
+
+# 5. Only if DocType JSON / fixtures / hooks cron changed:
+bench --site &lt;site&gt; migrate       # ⚠️ see migrate warning below
+</code></pre>
+<ul>
+<li><strong><code>yarn build</code> in <code>frontend/</code> ≠ <code>bench build</code>.</strong> The former builds the SPA; the latter bundles Frappe assets. SPA changes need the former.</li>
+<li>⚠️ <strong>Migrate on office is currently booby-trapped</strong> by an HRMS web-form duplicate. For new doctypes prefer targeted <code>frappe.reload_doc(module, "doctype", "name")</code> over full migrate; always take a DB backup first.</li>
+<li>Multiple sites exist on production benches — <strong>verify the site</strong> before any <code>bench --site</code> command.</li>
+</ul>
+<h2 id="testing">Testing</h2>
+<pre><code class="language-bash">bench --site mysite.local run-tests --app next_pms          # all
+bench --site mysite.local run-tests --module next_pms.api.test_hours
+</code></pre>
+<p>Tests live beside the modules (<code>api/test_*.py</code>) and in doctype folders (<code>test_&lt;doctype&gt;.py</code>), inheriting <code>FrappeTestCase</code>. Anything touching money, hours math, or permissions needs a test.</p>
+<h2 id="roadmap">Roadmap</h2>
+<table>
+<thead>
+<tr>
+<th>Status</th>
+<th>Item</th>
+<th>Notes</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>Shipped</strong></td>
+<td>Monthly Performance Score snapshots</td>
+<td><code>PMS Performance Score</code> + dimension child table, cron-frozen, Score History card.</td>
+</tr>
+<tr>
+<td><strong>Shipped</strong></td>
+<td>Management adjustment ±10 with mandatory reason</td>
+<td><code>apply_adjustment</code> endpoint + inline editor; Version audit trail.</td>
+</tr>
+<tr>
+<td>Planned</td>
+<td><code>completion_date</code> on PMS Task</td>
+<td>Replace the "Done + modified-in-window" proxy in performance/email metrics.</td>
+</tr>
+<tr>
+<td>Planned</td>
+<td>PMS Performance Settings (Single)</td>
+<td>Management-tunable <code>WEIGHTS</code>/caps; replaces hardcoded dict in <code>performance.py</code>.</td>
+</tr>
+<tr>
+<td>Planned</td>
+<td>Android APK release</td>
+<td>Capacitor build in <code>android-capacitor/</code>.</td>
+</tr>
+</tbody>
+</table>
+<h2 id="performance-snapshot-lifecycle-how-to-work-with-it">Performance snapshot lifecycle (how to work with it)</h2>
+<pre><code>1st 08:00 cron ─► compute_team_performance(prev month)
+              ─► _upsert_month_snapshots()  → insert + submit  (docstatus 1 = FROZEN)
+              ─► commit
+              ─► member emails + leaderboard email, FROM the snapshots
+</code></pre>
+<ul>
+<li><strong>Freeze guarantee</strong>: any post-submit write to a non-<code>allow_on_submit</code> field raises <code>UpdateAfterSubmitError</code> (core, tested). Snapshots cannot be deleted/cancelled/amended by any role.</li>
+<li><strong>Adjustment path</strong>: <code>apply_adjustment</code> → gate → fresh <code>frappe.get_doc</code> → set override fields in memory → one <code>doc.save()</code>. Controller validates ±10 + mandatory reason in BOTH <code>validate</code> and <code>before_update_after_submit</code> (plain <code>validate</code> does not run post-submit in v15). <code>final_score = clamp(composite + adj, 0, 100)</code>, <code>final_band</code> recomputed via the shared <code>_band</code>. Version row records old→new (audit trail).</li>
+<li><strong>Trend</strong>: <code>get_score_history(user)</code> → Score History card in PerformanceTab Individual view.</li>
+<li>Tests: <code>next_pms/api/test_performance_snapshots.py</code> (22 cases: naming, freeze matrix, idempotency, clamps, reason rule, gates, Version audit, email idempotency). Run: <code>bench --site mysite.local run-tests --app next_pms --module next_pms.api.test_performance_snapshots</code>.</li>
+</ul>
+<h3 id="deploying-a-new-doctype-to-office-migrate-is-broken-there">Deploying a NEW DocType to office (migrate is broken there)</h3>
+<pre><code class="language-python"># bench --site office console — child table FIRST, then parent
+frappe.reload_doc(&quot;next_pms&quot;, &quot;doctype&quot;, &quot;pms_performance_dimension&quot;)
+frappe.reload_doc(&quot;next_pms&quot;, &quot;doctype&quot;, &quot;pms_performance_score&quot;)
+frappe.db.commit()
+</code></pre>
+<p>Then restart workers (root <code>supervisorctl restart all</code>). Never <code>bench migrate</code> on office until the HRMS web-form duplicate is fixed. New cron hooks additionally need <code>sync_jobs()</code> (see above).</p>
+<h2 id="settings-reference-pms-ai-settings-single">Settings reference (PMS AI Settings, Single)</h2>
+<table>
+<thead>
+<tr>
+<th>Field</th>
+<th>Used by</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>working_hours_per_day</code></td>
+<td><code>_hours.get_working_hours_per_day()</code> — every target/utilization figure (default 8)</td>
+</tr>
+<tr>
+<td><code>daily_report_enabled</code> / <code>daily_report_recipient(s)</code> / <code>report_detail_level</code> / <code>plan_department</code></td>
+<td><code>ai_report.generate_daily_report</code></td>
+</tr>
+<tr>
+<td><code>ai_*</code> / <code>fallback_*</code></td>
+<td>LLM config for the daily report</td>
+</tr>
+<tr>
+<td><code>weekly_summary_enabled</code> / <code>weekly_summary_recipient</code></td>
+<td><code>tasks.send_weekly_summary</code> — recipient is ALSO the monthly-leaderboard inbox</td>
+</tr>
+<tr>
+<td><code>monthly_performance_enabled</code> (optional field)</td>
+<td><code>tasks.send_monthly_performance_report</code> — read via <code>getattr(..., 1)</code> so it works before the field exists</td>
+</tr>
+<tr>
+<td><code>attendance_reminder_enabled</code> / <code>attendance_manager_recipients</code></td>
+<td><code>tasks.send_checkin_reminders</code></td>
+</tr>
+<tr>
+<td><code>budget_approver_emails</code></td>
+<td>Budget request approvals</td>
+</tr>
+</tbody>
+</table>
+<p>Pattern: new toggles are read with <code>getattr(frappe.get_cached_doc("PMS AI Settings"), "&lt;field&gt;", &lt;default&gt;)</code> so code deploys before schema — add the actual Check field later for UI control, no code change needed.</p>
+<h2 id="release-process">Release process</h2>
+<pre><code class="language-bash"># 1. Bump version (both files must match)
+#    next_pms/__init__.py  → __version__
+#    pyproject.toml        → version
+# 2. Commit, push, tag
+git tag -a v&lt;X.Y.Z&gt; -m &quot;next_pms v&lt;X.Y.Z&gt;&quot;
+git push origin main --tags
+# 3. GitHub release with generated notes
+gh release create v&lt;X.Y.Z&gt; --title &quot;next_pms v&lt;X.Y.Z&gt;&quot; --notes-file &lt;notes.md&gt;
+</code></pre>
+<p>Semver: MAJOR = breaking DocType/API change, MINOR = features (new endpoints, tabs, emails), PATCH = fixes.</p>
+<h2 id="related-docs">Related docs</h2>
+<ul>
+<li><a href="../README.md"><code>README.md</code></a> — features, install, access points</li>
+<li><a href="../PERMISSIONS.md"><code>PERMISSIONS.md</code></a> — role system deep-dive</li>
+<li><code>/pms-guide</code> (hosted) — end-user documentation</li>
+<li><code>CLAUDE.md</code> — AI-agent project memory (safety rules, session logs)</li>
+</ul>
+      </article>
+
+    </main>
+  </div>
+  <script src="../js/nav.js"></script>
+</body>
+</html>
